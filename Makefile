@@ -12,9 +12,12 @@ LDFLAGS     = -lntdll -lbcrypt -lwinhttp -lcrypt32 -liphlpapi -lws2_32 -lgdi32 -
 BUILD_DIR   = build
 
 SRC         = src/api.c src/syscalls.c src/crypto.c src/injection.c \
-              src/hollowing.c src/lsass.c src/transport.c src/msgpack.c src/evasion.c src/main.c
+              src/hollowing.c src/lsass.c src/transport.c src/msgpack.c src/evasion.c \
+              src/edr.c src/callstack.c src/main.c
 ASM_SRC     = asm/syscalls.asm
 ASM_OBJ     = $(BUILD_DIR)/syscalls.obj
+SPOOF_SRC   = asm/spoof.asm
+SPOOF_OBJ   = $(BUILD_DIR)/spoof.obj
 
 .PHONY: all debug release clean hashgen gen-hashes help
 
@@ -24,18 +27,18 @@ all: debug
 # =============================================
 # Debug build: console output, test harness
 # =============================================
-debug: $(ASM_OBJ) | $(BUILD_DIR)
+debug: $(ASM_OBJ) $(SPOOF_OBJ) | $(BUILD_DIR)
 	@echo "[*] Building PhantomImplant (DEBUG mode)..."
-	$(CC) $(CFLAGS) -DDEBUG_MODE $(SRC) $(ASM_OBJ) -o $(BUILD_DIR)/phantom-implant-debug.exe $(LDFLAGS)
+	$(CC) $(CFLAGS) -DDEBUG_MODE $(SRC) $(ASM_OBJ) $(SPOOF_OBJ) -o $(BUILD_DIR)/phantom-implant-debug.exe $(LDFLAGS)
 	@echo "[+] Debug build: $(BUILD_DIR)/phantom-implant-debug.exe"
 	@ls -lh $(BUILD_DIR)/phantom-implant-debug.exe
 
 # =============================================
 # Release build: silent, no console, stripped
 # =============================================
-release: $(ASM_OBJ) | $(BUILD_DIR)
+release: $(ASM_OBJ) $(SPOOF_OBJ) | $(BUILD_DIR)
 	@echo "[*] Building PhantomImplant (RELEASE mode)..."
-	$(CC) $(CFLAGS) -mwindows $(SRC) $(ASM_OBJ) -o $(BUILD_DIR)/phantom-implant.exe $(LDFLAGS) -s
+	$(CC) $(CFLAGS) -mwindows $(SRC) $(ASM_OBJ) $(SPOOF_OBJ) -o $(BUILD_DIR)/phantom-implant.exe $(LDFLAGS) -s
 	$(STRIP) $(BUILD_DIR)/phantom-implant.exe 2>/dev/null || true
 	@echo "[+] Release build: $(BUILD_DIR)/phantom-implant.exe"
 	@ls -lh $(BUILD_DIR)/phantom-implant.exe
@@ -46,6 +49,10 @@ release: $(ASM_OBJ) | $(BUILD_DIR)
 $(ASM_OBJ): $(ASM_SRC) | $(BUILD_DIR)
 	@echo "[*] Assembling syscall stubs..."
 	$(NASM) -f win64 $(ASM_SRC) -o $(ASM_OBJ)
+
+$(SPOOF_OBJ): $(SPOOF_SRC) | $(BUILD_DIR)
+	@echo "[*] Assembling call-stack spoofing stub..."
+	$(NASM) -f win64 $(SPOOF_SRC) -o $(SPOOF_OBJ)
 
 # =============================================
 # Hash generator utility (runs on Linux)
