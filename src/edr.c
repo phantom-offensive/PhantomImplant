@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <stddef.h>
 
+static DWORD g_dwEdrMask = 0;
+
 // Case-insensitive substring match (both strings are ASCII).
 static BOOL StrContains(LPCSTR haystack, LPCSTR needle) {
     if (!haystack || !needle) return FALSE;
@@ -104,7 +106,10 @@ DWORD DetectEdr(VOID) {
 #else
     PPEB pPeb = (PPEB)(__readfsdword(0x30));
 #endif
-    if (!pPeb || !pPeb->Ldr) return 0;
+    if (!pPeb || !pPeb->Ldr) {
+        g_dwEdrMask = 0;
+        return 0;
+    }
 
     PLIST_ENTRY pHead = &pPeb->Ldr->InMemoryOrderModuleList;
     for (PLIST_ENTRY pEntry = pHead->Flink; pEntry != pHead; pEntry = pEntry->Flink) {
@@ -124,7 +129,12 @@ DWORD DetectEdr(VOID) {
         }
     }
 
+    g_dwEdrMask = dwDetected;
     return dwDetected;
+}
+
+DWORD GetEdrMask(VOID) {
+    return g_dwEdrMask;
 }
 
 VOID EdrReport(VOID) {

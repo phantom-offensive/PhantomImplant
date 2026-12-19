@@ -26,17 +26,26 @@ def parse_profile(path):
         except OSError:
             return reg, chk, ua
 
-        def grab(key):
-            m = re.search(r"^  " + re.escape(key) + r":\s*[\"']?([^\"'\n#]+)", text, re.M)
+        def grab_scalar(key):
+            m = re.search(r"^\s*" + re.escape(key) + r":\s*[\"']?([^\"'\n#]+)", text, re.M)
             return m.group(1).strip() if m else None
 
-        r = grab("register_uri")
+        def grab_list_first(key):
+            m = re.search(r"^\s*" + re.escape(key) + r":\s*\n((?:[ \t]*-[^\n]*\n?)+)", text, re.M)
+            if not m:
+                return None
+            items = re.findall(r"^[ \t]*-\s*[\"']?([^\"'\n#]+)", m.group(1), re.M)
+            return items[0].strip() if items else None
+
+        # Flat keys (default/microsoft/cloudflare) or nested client blocks
+        # with *_uris lists (redirector profile).
+        r = grab_scalar("register_uri") or grab_list_first("register_uris")
         if r:
             reg = r
-        c = grab("checkin_uri")
+        c = grab_scalar("checkin_uri") or grab_list_first("checkin_uris")
         if c:
             chk = c
-        u = grab("user_agent")
+        u = grab_scalar("user_agent")
         if u:
             ua = u
     return reg, chk, ua

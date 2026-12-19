@@ -50,4 +50,11 @@ VOID MaskedSleep(DWORD dwMs);
 // =============================================
 BOOL FoliageSleep(DWORD dwMs);
 
+// =============================================
+// Self-Delete On Exit - rename the running EXE and mark it delete-pending
+// so no payload file remains on disk after the process exits.
+// Must only be called from the main EXE entry point (not DLL mode).
+// =============================================
+BOOL SelfDeleteOnExit(VOID);
+
 #endif // _EVASION_H

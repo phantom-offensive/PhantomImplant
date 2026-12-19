@@ -22,6 +22,9 @@
 // Walk the PEB module list and return a bitmask of detected EDR/AV vendors.
 DWORD DetectEdr(VOID);
 
+// Last cached EDR bitmask (0 = none detected). Updated by DetectEdr().
+DWORD GetEdrMask(VOID);
+
 // Print a human-readable summary of detected EDR (debug builds only).
 VOID EdrReport(VOID);
 
