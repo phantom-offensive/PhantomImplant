@@ -45,7 +45,9 @@ VOID MaskedSleep(DWORD dwMs);
 
 // =============================================
 // Foliage Sleep Obfuscation - RC4-encrypt whole image + sleep via APC chain
+// Returns TRUE if the chain ran and performed the wait, FALSE otherwise
+// (caller should fall back to another wait mechanism).
 // =============================================
-VOID FoliageSleep(DWORD dwMs);
+BOOL FoliageSleep(DWORD dwMs);
 
 #endif // _EVASION_H

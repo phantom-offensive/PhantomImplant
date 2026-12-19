@@ -38,7 +38,7 @@ CFLAGS += -DIMPLANT_GIT_SHA='"$(BUILD_ID)"'
 
 SRC         = src/api.c src/syscalls.c src/crypto.c src/injection.c \
               src/hollowing.c src/lsass.c src/transport.c src/msgpack.c src/evasion.c \
-              src/edr.c src/callstack.c src/main.c
+              src/edr.c src/callstack.c src/sandbox.c src/main.c
 ASM_SRC     = asm/syscalls.asm
 ASM_OBJ     = $(BUILD_DIR)/syscalls.obj
 SPOOF_SRC   = asm/spoof.asm
@@ -56,7 +56,7 @@ all: debug
 # Profile header (register/checkin URIs + User-Agent)
 # =============================================
 profile:
-	@python3 scripts/gen_profile.py "$(PROFILE_YAML)" include/profile.h
+	@python3 scripts/gen_profile.py "$(PROFILE_YAML)" include/profile.h "$(C2_URL)" "$(C2_FALLBACK_URLS)"
 
 # =============================================
 # Debug build: console output, test harness

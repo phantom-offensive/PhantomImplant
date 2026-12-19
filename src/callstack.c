@@ -48,6 +48,7 @@ BOOL InitCallStackSpoofing(VOID) {
     // "call r12" = 41 FF D4
     BYTE gadget[] = { 0x41, 0xFF, 0xD4 };
     g_pGadget = FindGadget(pNtdll, gadget, sizeof(gadget));
+    qSpoofGadget = g_pGadget;   // enables spoofed stacks in RunSyscall
     return g_pGadget != NULL;
 }
 

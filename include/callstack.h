@@ -11,6 +11,11 @@ extern PVOID Patch(PVOID Function, SIZE_T nArgs, PVOID gadget, ...);
 // Resolve the "call r12" gadget in ntdll once.
 BOOL InitCallStackSpoofing(VOID);
 
+// Published to asm/syscalls.asm: when non-NULL, RunSyscall routes its
+// return address through this ntdll gadget so the stack unwinds through
+// a legitimate module.
+extern PVOID qSpoofGadget;
+
 // Sleep with a spoofed return address (falls back to plain Sleep).
 VOID SpoofedSleep(DWORD dwMs);
 
