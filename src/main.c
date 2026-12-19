@@ -38,6 +38,12 @@ static const DWORD g_dwServerPubKeyDerLen = 294;
 #define C2_JITTER_PCT   20
 #define C2_KILL_DATE    ""
 
+// Build identifier (short git SHA, optionally -dirty); injected by Makefile.
+#ifndef IMPLANT_GIT_SHA
+#define IMPLANT_GIT_SHA "unknown"
+#endif
+__attribute__((used)) static const char g_ImplantBuildID[] = "phantom-implant " IMPLANT_GIT_SHA;
+
 // =============================================
 // Build implant config struct
 // =============================================

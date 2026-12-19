@@ -19,6 +19,19 @@ ifneq ($(C2_URL),)
 CFLAGS += -DC2_SERVER_URL='"$(C2_URL)"'
 endif
 
+# Build identifier embedded in the binary (short git SHA, -dirty if modified).
+GIT_SHA  := $(shell git rev-parse --short HEAD 2>/dev/null)
+BUILD_ID := unknown
+ifneq ($(GIT_SHA),)
+GIT_DIRTY := $(shell git status --porcelain 2>/dev/null | head -1)
+ifneq ($(strip $(GIT_DIRTY)),)
+BUILD_ID := $(GIT_SHA)-dirty
+else
+BUILD_ID := $(GIT_SHA)
+endif
+endif
+CFLAGS += -DIMPLANT_GIT_SHA='"$(BUILD_ID)"'
+
 SRC         = src/api.c src/syscalls.c src/crypto.c src/injection.c \
               src/hollowing.c src/lsass.c src/transport.c src/msgpack.c src/evasion.c \
               src/edr.c src/callstack.c src/main.c
