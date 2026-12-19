@@ -29,6 +29,7 @@
 #define TASK_SHELLCODE      13
 #define TASK_INJECT         14
 #define TASK_EVASION        16
+#define TASK_TOKEN          19
 #define TASK_CREDS          23
 #define TASK_IFCONFIG       28
 
@@ -54,6 +55,7 @@ typedef struct _IMPLANT_CONFIG {
     BYTE    bServerPubKey[512];     // Server RSA public key (DER encoded)
     DWORD   dwServerPubKeyLen;      // Length of public key
     CHAR    szKillDate[16];         // Kill date "YYYY-MM-DD" or empty
+    CHAR    szWorkingTime[16];      // Working hours "HH:MM-HH:MM" or empty
 } IMPLANT_CONFIG, *PIMPLANT_CONFIG;
 
 // =============================================

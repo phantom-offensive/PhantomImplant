@@ -8,19 +8,23 @@ CC          = x86_64-w64-mingw32-gcc
 NASM        = nasm
 STRIP       = x86_64-w64-mingw32-strip
 CFLAGS      = -Wall -O2 -Iinclude
-LDFLAGS     = -lntdll -lbcrypt -lwinhttp -lcrypt32 -liphlpapi -lws2_32 -lgdi32 -lshlwapi -ldbghelp
+LDFLAGS     = -lntdll -lbcrypt -lwinhttp -lcrypt32 -liphlpapi -lws2_32 -lgdi32 -lshlwapi -ldbghelp -ladvapi32
 BUILD_DIR   = build
 
 PROFILE      ?= default
 PROFILE_YAML ?= ../phantom/configs/profiles/$(PROFILE).yaml
 C2_URL       ?=
 C2_FALLBACK_URLS ?=
+WORKING_TIME ?=
 
 ifneq ($(C2_URL),)
 CFLAGS += -DC2_SERVER_URL='"$(C2_URL)"'
 endif
 ifneq ($(C2_FALLBACK_URLS),)
 CFLAGS += -DC2_FALLBACK_URLS='"$(C2_FALLBACK_URLS)"'
+endif
+ifneq ($(WORKING_TIME),)
+CFLAGS += -DC2_WORKING_TIME='"$(WORKING_TIME)"'
 endif
 
 # Build identifier embedded in the binary (short git SHA, -dirty if modified).

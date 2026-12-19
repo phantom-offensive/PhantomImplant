@@ -35,6 +35,9 @@ static const DWORD g_dwServerPubKeyDerLen = 294;
 #define C2_SLEEP_MS     10000
 #define C2_JITTER_PCT   20
 #define C2_KILL_DATE    ""
+#ifndef C2_WORKING_TIME
+#define C2_WORKING_TIME ""
+#endif
 
 // Build identifier (short git SHA, optionally -dirty); injected by Makefile.
 #ifndef IMPLANT_GIT_SHA
@@ -53,6 +56,7 @@ static VOID BuildConfig(PIMPLANT_CONFIG pConfig) {
     memcpy(pConfig->bServerPubKey, g_ServerPubKeyDer, g_dwServerPubKeyDerLen);
     pConfig->dwServerPubKeyLen = g_dwServerPubKeyDerLen;
     strcpy(pConfig->szKillDate, C2_KILL_DATE);
+    strcpy(pConfig->szWorkingTime, C2_WORKING_TIME);
 }
 
 // =============================================
