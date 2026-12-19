@@ -14,9 +14,13 @@ BUILD_DIR   = build
 PROFILE      ?= default
 PROFILE_YAML ?= ../phantom/configs/profiles/$(PROFILE).yaml
 C2_URL       ?=
+C2_FALLBACK_URLS ?=
 
 ifneq ($(C2_URL),)
 CFLAGS += -DC2_SERVER_URL='"$(C2_URL)"'
+endif
+ifneq ($(C2_FALLBACK_URLS),)
+CFLAGS += -DC2_FALLBACK_URLS='"$(C2_FALLBACK_URLS)"'
 endif
 
 # Build identifier embedded in the binary (short git SHA, -dirty if modified).
@@ -127,7 +131,8 @@ help:
 	@echo "    make clean      Remove build artifacts"
 	@echo ""
 	@echo "  Configuration:"
-	@echo "    1. Edit C2_SERVER_URL in src/main.c"
+	@echo "    1. make release C2_URL=https://c2.example.com[,https://backup...]"
+	@echo "       (or edit C2_SERVER_URL in src/main.c; C2_FALLBACK_URLS adds backups)"
 	@echo "    2. Embed your server's RSA public key in g_ServerPubKeyDer[]"
 	@echo "    3. Build: make release"
 	@echo ""
