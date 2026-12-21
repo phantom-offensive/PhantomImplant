@@ -341,11 +341,10 @@ static DWORD WrapForHTTP(PBYTE pEnvelope, DWORD dwEnvLen, PCHAR pJsonOutput, DWO
 }
 
 // =============================================
-// Stable implant identifier persisted under %TEMP%\.ph-c.id
-// Used by the server to merge re-registrations of the same implant instead
-// of creating duplicate agent entries. The legacy shared .ph-implant.id file
-// (which collided with the Go implant on the same host) is migrated once and
-// then removed.
+// Stable implant identifier persisted under %TEMP%\.ph-c-<build-uid>.id
+// (or .ph-c.id when built without a profile). The per-build file namespaces
+// identities so different payload builds on the same host register as
+// separate agents, while re-running the same binary keeps its identity.
 // =============================================
 static CHAR g_szImplantID[40] = { 0 };
 
@@ -385,22 +384,17 @@ static PCHAR GetImplantID(VOID) {
     if (g_szImplantID[0] != '\0') return g_szImplantID;
 
     CHAR szPath[MAX_PATH] = { 0 };
-    CHAR szLegacy[MAX_PATH] = { 0 };
     CHAR szTemp[MAX_PATH] = { 0 };
     if (GetTempPathA(MAX_PATH, szTemp)) {
+#ifdef PROFILE_BUILD_UID
+        sprintf(szPath, "%s.ph-c-%s.id", szTemp, PROFILE_BUILD_UID);
+#else
         sprintf(szPath, "%s.ph-c.id", szTemp);
-        sprintf(szLegacy, "%s.ph-implant.id", szTemp);
+#endif
     }
 
     if (szPath[0] != '\0' && ReadImplantIDFile(szPath))
         return g_szImplantID;
-
-    // One-time migration from the legacy shared identifier file
-    if (szLegacy[0] != '\0' && ReadImplantIDFile(szLegacy)) {
-        WriteImplantIDFile(szPath);
-        DeleteFileA(szLegacy);
-        return g_szImplantID;
-    }
 
     BYTE bRand[16] = { 0 };
     if (BCryptGenRandom(NULL, bRand, sizeof(bRand), BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)

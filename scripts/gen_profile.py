@@ -111,6 +111,10 @@ def main():
     while key in plain:
         key = secrets.randbelow(254) + 1
 
+    # Unique per-build ID: namespaces the persisted implant identity file so
+    # different payload builds on one host register as separate agents.
+    build_uid = secrets.token_hex(4)
+
     ua_b = xor_bytes(ua, key)
     reg_b = xor_bytes(reg[0], key)
     chk_b = xor_bytes(chk[0], key)
@@ -122,6 +126,7 @@ def main():
         "// Auto-generated from %s -- do not edit by hand." % (path or "(defaults)"),
         "#define PROFILE_OVERRIDES_URIS 1",
         "#define PROFILE_XOR_KEY 0x%02X" % key,
+        '#define PROFILE_BUILD_UID "%s"' % build_uid,
         "",
         "#define PROFILE_USER_AGENT_LEN     %d" % len(ua_b),
         c_array("g_EncProfileUA", ua_b),
