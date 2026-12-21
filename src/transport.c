@@ -341,38 +341,65 @@ static DWORD WrapForHTTP(PBYTE pEnvelope, DWORD dwEnvLen, PCHAR pJsonOutput, DWO
 }
 
 // =============================================
-// Stable implant identifier persisted under %TEMP%\.ph-implant.id
-// Used by the server to merge re-registrations of the same host instead of
-// creating duplicate agent entries.
+// Stable implant identifier persisted under %TEMP%\.ph-c.id
+// Used by the server to merge re-registrations of the same implant instead
+// of creating duplicate agent entries. The legacy shared .ph-implant.id file
+// (which collided with the Go implant on the same host) is migrated once and
+// then removed.
 // =============================================
 static CHAR g_szImplantID[40] = { 0 };
+
+static BOOL ReadImplantIDFile(LPCSTR szPath) {
+    HANDLE hFile = CreateFileA(szPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) return FALSE;
+
+    CHAR szBuf[64] = { 0 };
+    DWORD dwRead = 0;
+    BOOL bOk = FALSE;
+    if (ReadFile(hFile, szBuf, sizeof(szBuf) - 1, &dwRead, NULL) && dwRead > 0) {
+        while (dwRead > 0 && (szBuf[dwRead - 1] == '\r' || szBuf[dwRead - 1] == '\n' ||
+                              szBuf[dwRead - 1] == ' '))
+            szBuf[--dwRead] = '\0';
+        if (dwRead >= 8 && dwRead < sizeof(g_szImplantID)) {
+            memcpy(g_szImplantID, szBuf, dwRead + 1);
+            bOk = TRUE;
+        }
+    }
+    CloseHandle(hFile);
+    return bOk;
+}
+
+static VOID WriteImplantIDFile(LPCSTR szPath) {
+    if (!szPath || szPath[0] == '\0') return;
+    HANDLE hOut = CreateFileA(szPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_HIDDEN, NULL);
+    if (hOut != INVALID_HANDLE_VALUE) {
+        DWORD dwWritten = 0;
+        WriteFile(hOut, g_szImplantID, (DWORD)strlen(g_szImplantID), &dwWritten, NULL);
+        CloseHandle(hOut);
+    }
+}
 
 static PCHAR GetImplantID(VOID) {
     if (g_szImplantID[0] != '\0') return g_szImplantID;
 
     CHAR szPath[MAX_PATH] = { 0 };
+    CHAR szLegacy[MAX_PATH] = { 0 };
     CHAR szTemp[MAX_PATH] = { 0 };
-    if (GetTempPathA(MAX_PATH, szTemp))
-        sprintf(szPath, "%s.ph-implant.id", szTemp);
+    if (GetTempPathA(MAX_PATH, szTemp)) {
+        sprintf(szPath, "%s.ph-c.id", szTemp);
+        sprintf(szLegacy, "%s.ph-implant.id", szTemp);
+    }
 
-    if (szPath[0] != '\0') {
-        HANDLE hFile = CreateFileA(szPath, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                   NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (hFile != INVALID_HANDLE_VALUE) {
-            CHAR szBuf[64] = { 0 };
-            DWORD dwRead = 0;
-            if (ReadFile(hFile, szBuf, sizeof(szBuf) - 1, &dwRead, NULL) && dwRead > 0) {
-                while (dwRead > 0 && (szBuf[dwRead - 1] == '\r' || szBuf[dwRead - 1] == '\n' ||
-                                      szBuf[dwRead - 1] == ' '))
-                    szBuf[--dwRead] = '\0';
-                if (dwRead >= 8 && dwRead < sizeof(g_szImplantID)) {
-                    memcpy(g_szImplantID, szBuf, dwRead + 1);
-                    CloseHandle(hFile);
-                    return g_szImplantID;
-                }
-            }
-            CloseHandle(hFile);
-        }
+    if (szPath[0] != '\0' && ReadImplantIDFile(szPath))
+        return g_szImplantID;
+
+    // One-time migration from the legacy shared identifier file
+    if (szLegacy[0] != '\0' && ReadImplantIDFile(szLegacy)) {
+        WriteImplantIDFile(szPath);
+        DeleteFileA(szLegacy);
+        return g_szImplantID;
     }
 
     BYTE bRand[16] = { 0 };
@@ -386,15 +413,7 @@ static PCHAR GetImplantID(VOID) {
     }
     g_szImplantID[32] = '\0';
 
-    if (szPath[0] != '\0') {
-        HANDLE hOut = CreateFileA(szPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
-                                  FILE_ATTRIBUTE_HIDDEN, NULL);
-        if (hOut != INVALID_HANDLE_VALUE) {
-            DWORD dwWritten = 0;
-            WriteFile(hOut, g_szImplantID, 32, &dwWritten, NULL);
-            CloseHandle(hOut);
-        }
-    }
+    WriteImplantIDFile(szPath);
     return g_szImplantID;
 }
 
